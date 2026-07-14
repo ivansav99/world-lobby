@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>World Lobby</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #080d14;
+      color: #f4fbff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 20% 10%, rgba(91, 192, 255, 0.18), transparent 28%),
+        radial-gradient(circle at 80% 18%, rgba(255, 204, 92, 0.13), transparent 28%),
+        linear-gradient(180deg, #101928, #070b12);
+      overflow: hidden;
+    }
+
+    main {
+      width: min(1240px, calc(100vw - 20px));
+      height: calc(100vh - 20px);
+      margin: 10px auto;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 330px;
+      gap: 10px;
+    }
+
+    .stage, .side, .modal-card {
+      border: 1px solid rgba(172, 226, 255, 0.2);
+      border-radius: 8px;
+      background: rgba(10, 18, 30, 0.9);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.34), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+    }
+
+    .stage {
+      position: relative;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: #0a1220;
+    }
+
+    .hud {
+      position: absolute;
+      left: 14px;
+      top: 14px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+
+    .pill {
+      padding: 9px 11px;
+      border-radius: 999px;
+      background: rgba(7, 13, 22, 0.74);
+      border: 1px solid rgba(172, 226, 255, 0.18);
+      color: #dff5ff;
+      font-size: 13px;
+      font-weight: 850;
+    }
+
+    .side {
+      min-height: 0;
+      display: grid;
+      grid-template-rows: auto auto minmax(0, 1fr) auto;
+      overflow: hidden;
+    }
+
+    header {
+      padding: 14px;
+      border-bottom: 1px solid rgba(172, 226, 255, 0.13);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 32px;
+      line-height: 0.95;
+      color: #e9f8ff;
+      text-shadow: 0 0 22px rgba(91, 192, 255, 0.26);
+    }
+
+    p {
+      margin: 8px 0 0;
+      color: #9eb9cb;
+      line-height: 1.35;
+      font-size: 14px;
+    }
+
+    .players {
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(172, 226, 255, 0.13);
+    }
+
+    .label {
+      color: #80cfff;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .player-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 9px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 9px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--c);
+      box-shadow: 0 0 12px var(--c);
+    }
+
+    .chat {
+      min-height: 0;
+      overflow: auto;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .msg {
+      padding: 9px 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      line-height: 1.32;
+      word-break: break-word;
+    }
+
+    .msg strong { color: var(--c); }
+
+    form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 76px;
+      gap: 8px;
+      padding: 12px;
+      border-top: 1px solid rgba(172, 226, 255, 0.13);
+    }
+
+    input, button {
+      min-height: 42px;
+      border-radius: 8px;
+      font: inherit;
+    }
+
+    input {
+      width: 100%;
+      border: 1px solid rgba(172, 226, 255, 0.18);
+      background: rgba(5, 10, 18, 0.84);
+      color: #f4fbff;
+      padding: 0 12px;
+      outline: none;
+    }
+
+    button {
+      border: 0;
+      background: linear-gradient(135deg, #80cfff, #ffe08a);
+      color: #07101a;
+      font-weight: 950;
+      cursor: pointer;
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: rgba(3, 7, 12, 0.72);
+    }
+
+    .modal.hide { display: none; }
+
+    .modal-card {
+      width: min(460px, 100%);
+      padding: 20px;
+    }
+
+    .modal-card h2 {
+      margin: 0;
+      font-size: 42px;
+      line-height: 0.9;
+    }
+
+    .modal-card form {
+      padding: 14px 0 0;
+      border: 0;
+    }
+
+    @media (max-width: 880px) {
+      body { overflow: auto; }
+      main {
+        height: auto;
+        grid-template-columns: 1fr;
+      }
+      .stage { height: 58vh; min-height: 380px; }
+      .side { height: 520px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="stage">
+      <canvas id="game"></canvas>
+      <div class="hud">
+        <div class="pill" id="connection">Connecting...</div>
+        <div class="pill">Move: WASD / arrows</div>
+        <div class="pill">Chat: Enter</div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <header>
+        <h1>World Lobby</h1>
+        <p>One shared room, live chat, and live player movement. Host the server online and everyone joins the same world.</p>
+      </header>
+      <section class="players">
+        <div class="label">Online Players</div>
+        <div class="player-list" id="players"></div>
+      </section>
+      <section class="chat" id="chat"></section>
+      <form id="chat-form">
+        <input id="chat-input" maxlength="160" placeholder="Say something to everyone...">
+        <button>Send</button>
+      </form>
+    </aside>
+  </main>
+
+  <div class="modal" id="name-modal">
+    <div class="modal-card">
+      <h2>Join The World</h2>
+      <p>Pick a name. Everyone connected to this server will see you and your chat.</p>
+      <form id="join-form">
+        <input id="name-input" maxlength="18" placeholder="Your lobby name" autocomplete="off">
+        <button>Join</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const chatEl = document.getElementById("chat");
+    const playersEl = document.getElementById("players");
+    const connectionEl = document.getElementById("connection");
+    const nameModal = document.getElementById("name-modal");
+    const nameInput = document.getElementById("name-input");
+    const chatInput = document.getElementById("chat-input");
+    const keys = new Set();
+    const storedName = localStorage.getItem("world-lobby-name") || "";
+    const id = localStorage.getItem("world-lobby-id") || crypto.randomUUID();
+    localStorage.setItem("world-lobby-id", id);
+
+    let me = null;
+    let players = {};
+    let messages = [];
+    let world = { w: 1600, h: 950 };
+    let camera = { x: 0, y: 0 };
+    let last = performance.now();
+    let sendMoveTimer = 0;
+    let eventSource = null;
+
+    if (storedName) nameInput.value = storedName;
+
+    function colorFor(text) {
+      let hash = 0;
+      for (let i = 0; i < text.length; i++) hash = (hash * 31 + text.charCodeAt(i)) >>> 0;
+      const hue = hash % 360;
+      return "hsl(" + hue + " 88% 68%)";
+    }
+
+    async function join(name) {
+      name = name.trim() || "Player";
+      localStorage.setItem("world-lobby-name", name);
+      me = { id, name, color: colorFor(id), x: 220 + Math.random() * 280, y: 220 + Math.random() * 240 };
+      await post("/join", me);
+      nameModal.classList.add("hide");
+      connectEvents();
+      chatInput.focus();
+    }
+
+    function connectEvents() {
+      if (eventSource) eventSource.close();
+      eventSource = new EventSource("/events?id=" + encodeURIComponent(id));
+      eventSource.onopen = () => connectionEl.textContent = "Connected to shared server";
+      eventSource.onerror = () => connectionEl.textContent = "Connection lost, retrying...";
+      eventSource.onmessage = event => {
+        const data = JSON.parse(event.data);
+        players = data.players || {};
+        messages = data.messages || [];
+        renderPlayers();
+        renderChat();
+      };
+    }
+
+    async function post(path, data) {
+      const res = await fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      });
+      return res.json().catch(() => ({}));
+    }
+
+    function renderPlayers() {
+      const list = Object.values(players).sort((a, b) => a.name.localeCompare(b.name));
+      playersEl.innerHTML = list.map(p => (
+        '<span class="tag"><span class="dot" style="--c:' + p.color + '"></span>' +
+        escapeHtml(p.name) + '</span>'
+      )).join("");
+    }
+
+    function renderChat() {
+      const atBottom = chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight < 40;
+      chatEl.innerHTML = messages.map(m => (
+        '<div class="msg" style="--c:' + m.color + '"><strong>' +
+        escapeHtml(m.name) + ':</strong> ' + escapeHtml(m.text) + '</div>'
+      )).join("");
+      if (atBottom) chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = Math.max(640, Math.floor(rect.width * devicePixelRatio));
+      canvas.height = Math.max(360, Math.floor(rect.height * devicePixelRatio));
+      ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    }
+
+    function step(dt) {
+      if (!me) return;
+      const speed = 320;
+      let dx = 0;
+      let dy = 0;
+      if (keys.has("a") || keys.has("arrowleft")) dx--;
+      if (keys.has("d") || keys.has("arrowright")) dx++;
+      if (keys.has("w") || keys.has("arrowup")) dy--;
+      if (keys.has("s") || keys.has("arrowdown")) dy++;
+      const len = Math.hypot(dx, dy) || 1;
+      me.x = Math.max(40, Math.min(world.w - 40, me.x + dx / len * speed * dt));
+      me.y = Math.max(40, Math.min(world.h - 40, me.y + dy / len * speed * dt));
+      players[id] = { ...me, lastSeen: Date.now() };
+      sendMoveTimer -= dt;
+      if (sendMoveTimer <= 0 && (dx || dy)) {
+        sendMoveTimer = 0.06;
+        post("/move", { id, x: me.x, y: me.y });
+      }
+    }
+
+    function draw() {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      ctx.clearRect(0, 0, w, h);
+      if (me) {
+        camera.x += (me.x - camera.x - w * 0.5) * 0.08;
+        camera.y += (me.y - camera.y - h * 0.5) * 0.08;
+      }
+      camera.x = Math.max(0, Math.min(world.w - w, camera.x));
+      camera.y = Math.max(0, Math.min(world.h - h, camera.y));
+      drawWorld(w, h);
+      for (const p of Object.values(players)) drawPlayer(p);
+    }
+
+    function drawWorld(w, h) {
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, "#0d1c2e");
+      grad.addColorStop(1, "#0a111c");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.save();
+      ctx.translate(-camera.x, -camera.y);
+      ctx.strokeStyle = "rgba(139, 209, 255, 0.11)";
+      ctx.lineWidth = 1;
+      for (let x = 0; x < world.w; x += 80) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, world.h);
+        ctx.stroke();
+      }
+      for (let y = 0; y < world.h; y += 80) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(world.w, y);
+        ctx.stroke();
+      }
+
+      drawZone(160, 140, 330, 210, "#80cfff", "Spawn Plaza");
+      drawZone(1010, 160, 360, 240, "#ffe08a", "Trade Corner");
+      drawZone(640, 570, 400, 250, "#b7ff9e", "Chill Garden");
+      ctx.restore();
+    }
+
+    function drawZone(x, y, w, h, color, label) {
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = color.replace(")", " / 0.12)").replace("rgb", "rgb");
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      roundRect(x, y, w, h, 18);
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#f4fbff";
+      ctx.font = "900 22px system-ui";
+      ctx.fillText(label, x + 22, y + 42);
+    }
+
+    function drawPlayer(p) {
+      const x = p.x - camera.x;
+      const y = p.y - camera.y;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = p.id === id ? 26 : 14;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(0, 0, 25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "rgba(255,255,255,0.88)";
+      ctx.beginPath();
+      ctx.arc(-8, -7, 5, 0, Math.PI * 2);
+      ctx.arc(8, -7, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#07101a";
+      ctx.beginPath();
+      ctx.arc(-8, -7, 2, 0, Math.PI * 2);
+      ctx.arc(8, -7, 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#07101a";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 4, 10, 0, Math.PI);
+      ctx.stroke();
+      ctx.fillStyle = "#f4fbff";
+      ctx.font = "900 14px system-ui";
+      ctx.textAlign = "center";
+      ctx.fillText(p.name, 0, -36);
+      ctx.restore();
+    }
+
+    function roundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function loop(now) {
+      const dt = Math.min(0.033, (now - last) / 1000);
+      last = now;
+      step(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    document.getElementById("join-form").addEventListener("submit", e => {
+      e.preventDefault();
+      join(nameInput.value);
+    });
+
+    document.getElementById("chat-form").addEventListener("submit", e => {
+      e.preventDefault();
+      const text = chatInput.value.trim();
+      if (!text || !me) return;
+      chatInput.value = "";
+      post("/chat", { id, text });
+    });
+
+    addEventListener("keydown", e => {
+      if (document.activeElement === chatInput || document.activeElement === nameInput) return;
+      keys.add(e.key.toLowerCase());
+      if (e.key === "Enter") {
+        e.preventDefault();
+        chatInput.focus();
+      }
+    });
+    addEventListener("keyup", e => keys.delete(e.key.toLowerCase()));
+    addEventListener("resize", resize);
+    addEventListener("beforeunload", () => {
+      navigator.sendBeacon("/leave", JSON.stringify({ id }));
+    });
+
+    resize();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
